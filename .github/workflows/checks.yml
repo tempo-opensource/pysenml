@@ -1,0 +1,83 @@
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  checks:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13", "3.14", "3.15"]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: uv setup
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # ratchet:astral-sh/setup-uv@v10.0.1
+        with:
+          enable-cache: true
+          version: "0.13.6"
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install deps
+        shell: bash
+        run: |
+          uv sync --frozen --group dev
+
+      - name: Run checks
+        shell: bash
+        run: |
+          uv run --no-sync bash ./checks.sh
+
+      - name: Run pytest
+        shell: bash
+        run: |
+          uv run --no-sync pytest -v tests
+
+  python-check:
+    name: checks / python-check
+    needs: checks
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Summarize Python version results
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          results="$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[]
+              | select(.name | startswith("Python "))
+              | select(.name != "checks / python-check")
+              | "| \(.name) | \(.conclusion // .status) |"')"
+          if [ -z "$results" ]; then
+            echo "No Python version results were found."
+            exit 1
+          fi
+          {
+            echo "### Python Compatibility"
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            printf '%s\n' "$results"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify all Python checks passed
+        shell: bash
+        env:
+          PYTHON_CHECK_RESULT: ${{ needs.checks.result }}
+        run: |
+          if [ "$PYTHON_CHECK_RESULT" != "success" ]; then
+            echo "Python checks did not all pass: $PYTHON_CHECK_RESULT"
+            exit 1
+          fi
+          echo "All Python version checks passed."

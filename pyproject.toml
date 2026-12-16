@@ -1,0 +1,64 @@
+[project]
+name = "pysenml"
+version = "0.1.0"
+description = "SenML encoding, decoding, and validation for JSON, CBOR, and Protocol Buffers"
+requires-python = ">=3.13,<4"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+    "cbor2>=6.1.4,<7",
+    "protobuf>=6.33.2,<7",
+    "pydantic>=2.13.4,<3",
+]
+
+[project.urls]
+Repository = "https://github.com/tempo-opensource/pysenml"
+
+[dependency-groups]
+dev = [
+    "black>=26.5.1,<27",
+    "pylint>=4,<5",
+    "pytest>=9.0.2,<10",
+    "ruff>=0.15.20,<0.16",
+]
+protobuf = ["grpcio-tools==1.76.0"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.build-backend]
+module-name = "senml"
+module-root = ""
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.black]
+line-length = 100
+target-version = ['py313']
+extend-exclude = '(^|/)[^/]*_pb2\.pyi?$'
+
+[tool.ruff]
+# Same as Black.
+line-length = 100
+indent-width = 4
+target-version = "py313"
+extend-exclude = ["*_pb2.py", "*_pb2.pyi"]
+
+[tool.pylint]
+ignore = [".venv", "dist", ".git"]
+# Skip both generated implementations and stubs, which Pylint resolves to the same module.
+ignore-patterns = ['.*_pb2\.pyi?$']
+max-line-length = 120
+disable = ['C0114', 'C0115', 'C0413', 'C0116', 'W0511']
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
