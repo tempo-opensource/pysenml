@@ -546,6 +546,13 @@ class SenmlPack:  # pylint: disable=too-many-public-methods
         :return: a protobuf message representing the senml pack object
         """
         converted = self.to_list(name_mappings=protobuf_mappings)
+        # The Protobuf schema lacks presence tracking for baseName, so empty resets are lost.
+        # Expand names across the pack when needed to preserve resolved signal names.
+        if any(record.get("baseName") == "" for record in converted):
+            base_name = ""
+            for record in converted:
+                base_name = record.pop("baseName", base_name)
+                record["name"] = f"{base_name}{record.get('name', '')}"
         pack = senml_pb2.Message()  # pylint: disable=no-member
         for record in converted:
             r = pack.pack.add()

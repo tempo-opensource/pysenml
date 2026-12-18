@@ -11,6 +11,27 @@ from senml import SenmlPack, SenmlRecord, SenmlResolved, senml_pb2
 class TestSenmlProtobuf:
     """Check binary values, wire presence, and generated message portability."""
 
+    def test_empty_base_name_reset_preserves_resolved_names(self):
+        """Expand names when the MCU schema cannot represent a base-name reset."""
+        pack = SenmlPack(base_time=1700000000)
+        pack.extend_list(
+            [
+                {"bn": "temperature:", "bt": 1700000000, "n": "heater1", "v": 23.5},
+                {"bn": "", "n": "inlet", "v": 101325},
+                {"bn": "pressure:", "n": "outlet", "v": 101300},
+            ]
+        )
+        original = pack.to_list()
+        decoded = SenmlPack.from_protobuf_binary(pack.to_protobuf_binary())
+
+        assert decoded.resolve_list() == pack.resolve_list()
+        assert [record["n"] for record in decoded.resolve_list()] == [
+            "temperature:heater1",
+            "inlet",
+            "pressure:outlet",
+        ]
+        assert pack.to_list() == original
+
     @pytest.mark.parametrize(
         "mimetype",
         [
